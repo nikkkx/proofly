@@ -1,0 +1,26 @@
+flowchart LR
+    User(["User / Analyst"]) --> UI["3-Pane Audit Workspace UI\n(Sources | Claims | Insights)"]
+
+    UI --> Ingest["Ingestion & Normalizer\n(TXT, MD, Text PDF)"]
+    Ingest --> ChunkRet["Chunking & Offset Indexer\n+ Multi-Doc BM25 Retrieval"]
+
+    subgraph ModelProposed["Model-Proposed Intelligence (UnoRouter API)"]
+        direction TB
+        Gen["Stage 1: Generator\n(Model Family A, e.g. mistral-small-3.2:free)"]
+        Ver["Stage 2: Independent Verifier\n(Model Family B, e.g. claude-haiku-4.5:free)"]
+        Gen -->|"Answer + Atomic Claims"| Ver
+    end
+
+    ChunkRet -->|"Top-K Multi-Doc Chunks"| Gen
+    ChunkRet -->|"Raw Source Chunks"| Ver
+
+    subgraph AppAuthority["App-Controlled Deterministic Authority (Non-LLM)"]
+        direction TB
+        Guard["Stage 3: Deterministic Quote & Offset Guard\n- Exact & Unicode/Whitespace Substring Match\n- Ambiguity & Offset Validation\n- Rejects Fabricated Quotes\n- Downgrades Unsupported Claims to UNVERIFIED"]
+    end
+
+    Ver -->|"Candidate Verdicts, Quotes & Contradictions"| Guard
+
+    Guard --> Verdicts["Verified Claims Ledger\n& Contradiction Cards"]
+    Verdicts --> EvidenceUI["Evidence-Linked 3-Pane UI\n(Click Claim/Conflict -> Highlight Exact Passage)"]
+    EvidenceUI --> Export["Export Audit Report\n(.md / .json with Provenance)"]
