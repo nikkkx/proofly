@@ -4,8 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { DemoPack } from "@/lib/proofly/demo-packs";
 import { streamAuditSse } from "@/lib/proofly/sse-client";
 import type { AuditResult, SourceDocument } from "@/lib/proofly/types";
-import { AuditInsightsPane } from "./AuditInsightsPane";
-import { ClaimsPane } from "./ClaimsPane";
+import { InvestigationPane } from "./InvestigationPane";
 import { type ModelCatalogItem, SettingsModal } from "./SettingsModal";
 import { type PassageHighlight, SourcesPane } from "./SourcesPane";
 import { TopCommandBar } from "./TopCommandBar";
@@ -33,7 +32,7 @@ export function ProoflyWorkspace({ initialDemoPacks }: ProoflyWorkspaceProps) {
   );
   const [highlight, setHighlight] = useState<PassageHighlight | null>(null);
 
-  // SSE / Live audit state
+  // SSE / Live investigation state
   const [isAuditing, setIsAuditing] = useState(false);
   const [activeStage, setActiveStage] = useState<string | null>(null);
   const [streamingAnswer, setStreamingAnswer] = useState<string | null>(null);
@@ -44,8 +43,8 @@ export function ProoflyWorkspace({ initialDemoPacks }: ProoflyWorkspaceProps) {
   const abortRef = useRef<AbortController | null>(null);
 
   // Mobile pane switcher (< 1024px)
-  const [mobilePane, setMobilePane] = useState<"sources" | "claims" | "insights">(
-    "claims"
+  const [mobilePane, setMobilePane] = useState<"investigation" | "sources">(
+    "investigation"
   );
 
   // UnoRouter settings
@@ -95,6 +94,8 @@ export function ProoflyWorkspace({ initialDemoPacks }: ProoflyWorkspaceProps) {
       active = false;
     };
   }, []);
+
+  const activePack = demoPacks.find((p) => p.id === activeDemoId) ?? null;
 
   function handleSelectDemo(pack: DemoPack) {
     abortRef.current?.abort();
@@ -154,7 +155,7 @@ export function ProoflyWorkspace({ initialDemoPacks }: ProoflyWorkspaceProps) {
     abortRef.current = controller;
 
     setIsAuditing(true);
-    setActiveStage("retrieving");
+    setActiveStage("ingest");
     setStreamingAnswer(null);
     setAuditError(null);
     setAuditResult(null);
@@ -224,48 +225,38 @@ export function ProoflyWorkspace({ initialDemoPacks }: ProoflyWorkspaceProps) {
       />
 
       {/* Mobile Pane Switcher */}
-      <div className="grid grid-cols-3 border-b border-slate-800 bg-[#0b0f19] lg:hidden">
-        {(["sources", "claims", "insights"] as const).map((pane) => (
+      <div className="grid grid-cols-2 border-b border-slate-800 bg-[#0b0f19] lg:hidden">
+        {(
+          [
+            { key: "investigation", label: "Evidence Investigation" },
+            { key: "sources", label: `Sources (${sources.length})` },
+          ] as const
+        ).map((tab) => (
           <button
-            key={pane}
+            key={tab.key}
             type="button"
-            onClick={() => setMobilePane(pane)}
-            className={`py-2 text-xs font-medium capitalize ${
-              mobilePane === pane
+            onClick={() => setMobilePane(tab.key)}
+            className={`py-2.5 text-xs font-medium ${
+              mobilePane === tab.key
                 ? "border-b-2 border-blue-500 text-blue-300"
                 : "text-slate-400"
             }`}
           >
-            {pane}
+            {tab.label}
           </button>
         ))}
       </div>
 
-      {/* 3-Pane Split Workspace */}
-      <main className="grid flex-1 overflow-hidden lg:grid-cols-[32%_38%_30%]">
+      {/* Balanced 2-Column Investigation + Source Inspector Workspace */}
+      <main className="grid flex-1 overflow-hidden lg:grid-cols-[62%_38%]">
         <div
           className={`h-full overflow-hidden ${
-            mobilePane === "sources" ? "block" : "hidden lg:block"
+            mobilePane === "investigation" ? "block" : "hidden lg:block"
           }`}
         >
-          <SourcesPane
-            sources={sources}
-            activeDocId={activeDocId}
-            highlight={highlight}
-            isAuditing={isAuditing}
-            onSelectDoc={setActiveDocId}
-            onAddSource={handleAddSource}
-            onRemoveSource={handleRemoveSource}
-          />
-        </div>
-
-        <div
-          className={`h-full overflow-hidden ${
-            mobilePane === "claims" ? "block" : "hidden lg:block"
-          }`}
-        >
-          <ClaimsPane
+          <InvestigationPane
             question={question}
+            whyItMatters={activePack?.why_it_matters ?? null}
             sourcesCount={sources.length}
             isAuditing={isAuditing}
             activeStage={activeStage}
@@ -282,12 +273,17 @@ export function ProoflyWorkspace({ initialDemoPacks }: ProoflyWorkspaceProps) {
 
         <div
           className={`h-full overflow-hidden ${
-            mobilePane === "insights" ? "block" : "hidden lg:block"
+            mobilePane === "sources" ? "block" : "hidden lg:block"
           }`}
         >
-          <AuditInsightsPane
-            auditResult={auditResult}
-            onJumpToEvidence={handleJumpToEvidence}
+          <SourcesPane
+            sources={sources}
+            activeDocId={activeDocId}
+            highlight={highlight}
+            isAuditing={isAuditing}
+            onSelectDoc={setActiveDocId}
+            onAddSource={handleAddSource}
+            onRemoveSource={handleRemoveSource}
           />
         </div>
       </main>

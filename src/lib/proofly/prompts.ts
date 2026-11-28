@@ -12,12 +12,17 @@ export interface GeneratorOutput {
 }
 
 export interface VerifierOutput {
+  executive_finding?: string;
   claims: Array<{
     claim_text: string;
     verdict: ClaimVerdict;
     rationale: string;
     missing_evidence_note?: string | null;
-    candidate_quotes: CandidateQuote[];
+    what_would_change_conclusion?: string | null;
+    stage2_challenge?: string | null;
+    supporting_quotes?: CandidateQuote[];
+    counter_quotes?: CandidateQuote[];
+    candidate_quotes?: CandidateQuote[];
   }>;
   contradictions: Array<{
     topic: string;
@@ -25,6 +30,13 @@ export interface VerifierOutput {
     side_b: CandidateQuote & { summary: string };
     explanation: string;
   }>;
+  resolved_precedences?: Array<{
+    topic: string;
+    controlling_doc_title: string;
+    explanation: string;
+    candidate_quotes: CandidateQuote[];
+  }>;
+  unresolved_questions?: string[];
 }
 
 const VALID_VERDICTS = new Set<string>([
@@ -97,22 +109,28 @@ export function buildVerifierMessages(params: {
   return [
     {
       role: "system",
-      content: `You are PROOFLY Stage 2 (Independent Verifier & Contradiction Auditor).
-You must independently audit each claim against the raw source passages. Never assume the Stage 1 Generator is correct.
+      content: `You are PROOFLY Stage 2 (Independent Challenger & Evidence Auditor).
+You must independently challenge and audit each claim against the raw source passages. Never assume the Stage 1 Generator is correct.
 Rules:
 1. Classify each claim as exactly one of: SUPPORTED, PARTIALLY_SUPPORTED, CONTRADICTED, UNVERIFIED.
 2. Use UNVERIFIED whenever evidence is missing or insufficient.
-3. For every SUPPORTED, PARTIALLY_SUPPORTED, or CONTRADICTED claim, provide exact verbatim quotes copied character-for-character from the passages, with exact doc_id and chunk_id.
-4. Identify explicit contradictions ONLY when two sources make genuinely conflicting factual claims (e.g., conflicting metrics, dates, or commands) with no explicit precedence clause resolving the conflict, and ONLY when both sides have verbatim quotes in the passages. If an explicit precedence/order-of-precedence clause resolves which document controls, do NOT report it as an unresolved contradiction; explain the precedence in the claim rationale instead. Never invent contradictions.
-5. Return ONLY valid JSON matching this schema:
+3. For each claim, separate exact verbatim quotes into "supporting_quotes" and "counter_quotes" copied character-for-character from the passages, with exact doc_id and chunk_id.
+4. Explain what you challenged or confirmed in "stage2_challenge", and what missing evidence could change the verdict in "what_would_change_conclusion".
+5. Identify explicit "contradictions" ONLY when two sources make genuinely conflicting factual claims with no explicit precedence clause resolving the conflict, and ONLY when both sides have verbatim quotes. If an explicit precedence clause resolves which document controls, put it in "resolved_precedences" instead of "contradictions".
+6. Provide a crisp 1-2 sentence "executive_finding" and list any "unresolved_questions".
+7. Return ONLY valid JSON matching this schema:
 {
+  "executive_finding": "string",
   "claims": [
     {
       "claim_text": "string",
       "verdict": "SUPPORTED | PARTIALLY_SUPPORTED | CONTRADICTED | UNVERIFIED",
       "rationale": "string",
+      "stage2_challenge": "string",
       "missing_evidence_note": "string | null",
-      "candidate_quotes": [{ "doc_id": "string", "chunk_id": "string", "quote_text": "string" }]
+      "what_would_change_conclusion": "string | null",
+      "supporting_quotes": [{ "doc_id": "string", "chunk_id": "string", "quote_text": "string" }],
+      "counter_quotes": [{ "doc_id": "string", "chunk_id": "string", "quote_text": "string" }]
     }
   ],
   "contradictions": [
@@ -122,7 +140,16 @@ Rules:
       "side_b": { "doc_id": "string", "chunk_id": "string", "quote_text": "string", "summary": "string" },
       "explanation": "string"
     }
-  ]
+  ],
+  "resolved_precedences": [
+    {
+      "topic": "string",
+      "controlling_doc_title": "string",
+      "explanation": "string",
+      "candidate_quotes": [{ "doc_id": "string", "chunk_id": "string", "quote_text": "string" }]
+    }
+  ],
+  "unresolved_questions": ["string"]
 }`,
     },
     {
@@ -165,13 +192,24 @@ export function isVerifierOutput(val: unknown): val is VerifierOutput {
   const claimsOk = obj.claims.every((c) => {
     if (typeof c !== "object" || c === null) return false;
     const item = c as Record<string, unknown>;
+    const hasQuotes =
+      (Array.isArray(item.candidate_quotes) &&
+        item.candidate_quotes.every(isCandidateQuote)) ||
+      ((!item.supporting_quotes ||
+        (Array.isArray(item.supporting_quotes) &&
+          item.supporting_quotes.every(isCandidateQuote))) &&
+        (!item.counter_quotes ||
+          (Array.isArray(item.counter_quotes) &&
+            item.counter_quotes.every(isCandidateQuote))) &&
+        (Array.isArray(item.supporting_quotes) ||
+          Array.isArray(item.counter_quotes)));
+
     return (
       typeof item.claim_text === "string" &&
       typeof item.verdict === "string" &&
       VALID_VERDICTS.has(item.verdict) &&
       typeof item.rationale === "string" &&
-      Array.isArray(item.candidate_quotes) &&
-      item.candidate_quotes.every(isCandidateQuote)
+      hasQuotes
     );
   });
 

@@ -13,7 +13,7 @@ Standard AI assistants produce fluent answers from uploaded documents—but leav
 - *Did two documents contradict each other while the AI smoothly blended them together?*
 - *Is the AI inventing a citation or guessing when evidence is missing?*
 
-PROOFLY replaces chat-style black boxes with a **3-Pane Audit Workspace** where **models propose and interpret, while deterministic application code controls verification status**.
+PROOFLY replaces chat-style black boxes with an **Evidence Investigation Workspace** (`62%` Investigation Report | `38%` Source Passage Inspector) where **models propose and challenge, while deterministic application code controls verification status**.
 
 ---
 
@@ -29,10 +29,11 @@ PROOFLY replaces chat-style black boxes with a **3-Pane Audit Workspace** where 
 ## 3. Key Features
 
 - **30-Second Preloaded Demo Mode:** 3 one-click conflict scenarios clearly badged **`PRECOMPUTED DEMO`** (instant inspection without burning API quotas).
-- **Live UnoRouter Audit Mode:** Clearly badged **`LIVE UNOROUTER RUN`**, streaming real-time SSE stages (`retrieving → generating → answer → verifying → complete`) with `429`/`403` pool fallback and BYO key support.
+- **Live UnoRouter Investigation Mode:** Clearly badged **`LIVE UNOROUTER RUN`**, streaming 6 real backend stages (`ingest → understand → answer → challenge → reconcile → validate → complete`) with `429`/`403` pool fallback and BYO key support.
+- **Claim-Centric Investigation Cards:** Executive Finding up front, Supporting vs. Counter-Evidence chips, *"What would change this conclusion?"*, and expandable Model & Deterministic Trace.
 - **Multi-Source Ingestion:** `.txt`, `.md`, raw paste, and text-based `.pdf` (via `unpdf`), enforcing corpus limits (`5` docs, `2 MB`/file, `40K` chars/doc, `100K` total chars) and rejecting scanned/image-only PDFs cleanly.
-- **Click-to-Highlight Navigation:** Clicking any claim quote chip or contradiction side auto-scrolls the Sources pane to the exact highlighted `<mark>` passage.
-- **Exportable Audit Reports:** Download `.md` or `.json` reports preserving verdicts, character offsets, downgrade notices, retrieval limitations, and snapshot vs. live provenance.
+- **Click-to-Highlight Navigation:** Clicking any claim quote chip or contradiction side auto-scrolls the Source Inspector to the exact highlighted `<mark>` passage.
+- **Exportable Investigation Reports:** Download `.md` or `.json` reports preserving Executive Finding, verdicts, supporting/counter-evidence, character offsets, resolved precedences, unresolved questions, and snapshot vs. live provenance.
 
 ---
 
@@ -41,11 +42,11 @@ PROOFLY replaces chat-style black boxes with a **3-Pane Audit Workspace** where 
 See the editable Mermaid diagram in [`docs/ARCHITECTURE_DIAGRAM.mmd`](docs/ARCHITECTURE_DIAGRAM.mmd):
 
 ```
-User → 3-Pane UI → Ingestion → Chunking & Multi-Doc BM25 Retrieval
+User → Evidence Investigation UI → Ingestion → Chunking & Multi-Doc BM25 Retrieval
   → Stage 1: Generator (UnoRouter Family A)
-  → Stage 2: Independent Verifier (UnoRouter Family B)
+  → Stage 2: Independent Challenger & Auditor (UnoRouter Family B)
   → Stage 3: Deterministic Quote & Offset Guard (Non-LLM Authority)
-  → Verified Claims & Contradictions → Evidence-Linked UI → Export (.md / .json)
+  → Executive Finding, Claims, Contradictions & Precedences → Source-Linked UI → Export (.md / .json)
 ```
 
 ---
@@ -102,7 +103,7 @@ User → 3-Pane UI → Ingestion → Chunking & Multi-Doc BM25 Retrieval
 | **2. Research Brief Conflict** | Press Release "zero failures" vs. Peer Review "12% failure rate in Cohort B" | Cohort C sample size undisclosed (`UNVERIFIED`) |
 | **3. Engineering RFC vs. Runbook** | RFC 15-min token TTL vs. Runbook 24-hour TTL & conflicting rollback CLI | Multi-clause conflict across stale ops docs |
 
-*Note: Clicking a scenario loads a deterministically validated `PRECOMPUTED DEMO` snapshot. Clicking **Run Live Audit** executes live UnoRouter inference.*
+*Note: Clicking a scenario loads a deterministically validated `PRECOMPUTED DEMO` snapshot. Clicking **Run Live Investigation** executes live UnoRouter inference.*
 
 ---
 

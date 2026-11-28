@@ -168,13 +168,13 @@ export function SourcesPane({
   return (
     <section
       aria-label="Sources Pane"
-      className="flex h-full flex-col border-r border-slate-800/90 bg-[#080b13]"
+      className="flex h-full flex-col bg-[#080b13]"
     >
       {/* Header & Upload Controls */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-2.5">
+      <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3">
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Sources ({sources.length}/{CORPUS_LIMITS.MAX_DOCUMENTS})
+            Source Inspector ({sources.length}/{CORPUS_LIMITS.MAX_DOCUMENTS})
           </h2>
           <p className="font-mono text-[11px] text-slate-500">
             {totalChars.toLocaleString()} / {CORPUS_LIMITS.MAX_TOTAL_CHARS.toLocaleString()} chars
@@ -284,7 +284,7 @@ export function SourcesPane({
                 </>
               )}
             </div>
-            <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-300">
+            <pre className="whitespace-pre-wrap font-mono text-[13px] leading-relaxed text-slate-300">
               {renderHighlightedText(activeDoc)}
             </pre>
           </div>

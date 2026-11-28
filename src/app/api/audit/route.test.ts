@@ -137,10 +137,12 @@ describe("POST /api/audit (SSE)", () => {
       "stage",
       "answer",
       "stage",
+      "stage",
+      "stage",
       "complete",
     ]);
 
-    const completePayload = events[4]?.data as {
+    const completePayload = events[6]?.data as {
       run_mode: string;
       verification_status: string;
       claims: Array<{ verdict: string }>;

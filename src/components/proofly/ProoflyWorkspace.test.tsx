@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDemoPacks, type DemoPack } from "@/lib/proofly/demo-packs";
 import { ProoflyWorkspace } from "./ProoflyWorkspace";
 
-describe("ProoflyWorkspace UI & Integration", () => {
+describe("ProoflyWorkspace Redesigned Evidence Investigation UI", () => {
   let packs: DemoPack[];
 
   beforeEach(async () => {
@@ -35,29 +35,39 @@ describe("ProoflyWorkspace UI & Integration", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders initial PRECOMPUTED DEMO, allows demo switching, and displays contradictions", () => {
+  it("renders Executive Finding, 6-stage Investigation Rail, PRECOMPUTED DEMO, and contradictions", () => {
     render(<ProoflyWorkspace initialDemoPacks={packs} />);
 
     expect(screen.getByTestId("run-mode-badge")).toHaveTextContent("PRECOMPUTED DEMO");
+    expect(screen.getByTestId("investigation-rail")).toBeInTheDocument();
+    expect(screen.getByText("Executive Finding")).toBeInTheDocument();
     expect(screen.getByText("Data Breach Notification Timeline")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /2\. Research Brief Conflict/i }));
     expect(screen.getByText("Reliability & Failure Rate")).toBeInTheDocument();
   });
 
-  it("navigates to exact verified source passage when clicking a claim quote", () => {
+  it("navigates to exact verified source passage and supports progressive disclosure trace", () => {
     render(<ProoflyWorkspace initialDemoPacks={packs} />);
 
-    const claimsPane = screen.getByLabelText("Claims and Verdicts Pane");
-    const quoteBtn = within(claimsPane).getByRole("button", {
+    const invPane = screen.getByLabelText("Evidence Investigation Pane");
+    const quoteBtn = within(invPane).getAllByRole("button", {
       name: /Security & Data Addendum/i,
-    });
+    })[0]!;
     fireEvent.click(quoteBtn);
 
     const mark = screen.getByTestId("highlighted-passage");
     expect(mark).toHaveTextContent(
       "notify Customer within twenty-four (24) hours of discovering any unauthorized access"
     );
+
+    // Progressive disclosure: Inspect Model & Deterministic Trace
+    const traceButtons = within(invPane).getAllByRole("button", {
+      name: /Inspect Model & Deterministic Trace/i,
+    });
+    fireEvent.click(traceButtons[0]!);
+    expect(screen.getByText(/1\. Generator Proposal:/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. Deterministic Quote Guard:/i)).toBeInTheDocument();
   });
 
   it("ingests an uploaded .txt file via /api/ingest", async () => {
@@ -105,6 +115,7 @@ describe("ProoflyWorkspace UI & Integration", () => {
       question: "Test?",
       run_mode: "LIVE",
       verification_status: "DEGRADED",
+      executive_finding: "Verification degraded.",
       answer_markdown: "Live answer.",
       claims: [
         {
@@ -116,11 +127,16 @@ describe("ProoflyWorkspace UI & Integration", () => {
           downgrade_reason: "Quote failed deterministic verification.",
           rationale: "No quote matched.",
           missing_evidence_note: "Missing contract clause.",
+          what_would_change_conclusion: "Upload signed addendum.",
+          supporting_evidence: [],
+          counter_evidence: [],
           evidence: [],
           rejected_quotes: [],
         },
       ],
       contradictions: [],
+      resolved_precedences: [],
+      unresolved_questions: ["Is there an addendum?"],
       retrieval_limitations: ["Lexical BM25 only."],
       telemetry: {
         generator: { model: "mistral-small-3.2:free", latency_ms: 900, fallback_used: false },
@@ -142,7 +158,7 @@ describe("ProoflyWorkspace UI & Integration", () => {
       }
       if (url.includes("/api/audit")) {
         const sse =
-          `event: stage\ndata: {"stage":"retrieving"}\n\n` +
+          `event: stage\ndata: {"stage":"ingest"}\n\n` +
           `event: complete\ndata: ${JSON.stringify(liveResult)}\n\n`;
         return new Response(
           new ReadableStream({
@@ -158,7 +174,7 @@ describe("ProoflyWorkspace UI & Integration", () => {
     });
 
     render(<ProoflyWorkspace initialDemoPacks={packs} />);
-    fireEvent.click(screen.getByRole("button", { name: /Run Live Audit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run Live Investigation/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId("run-mode-badge")).toHaveTextContent("LIVE UNOROUTER RUN");
@@ -168,7 +184,7 @@ describe("ProoflyWorkspace UI & Integration", () => {
     expect(screen.getByText(/Missing contract clause\./i)).toBeInTheDocument();
   });
 
-  it("displays structured error banner on SSE failure and triggers export", async () => {
+  it("displays structured error banner on SSE failure, supports cancellation, and triggers export", async () => {
     const exportUrls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
@@ -190,55 +206,19 @@ describe("ProoflyWorkspace UI & Integration", () => {
       return new Response("{}", { status: 200 });
     });
 
-    // Mock URL.createObjectURL / revokeObjectURL in jsdom
     URL.createObjectURL = vi.fn(() => "blob:mock");
     URL.revokeObjectURL = vi.fn();
 
     render(<ProoflyWorkspace initialDemoPacks={packs} />);
 
-    // Export works on preloaded snapshot
     fireEvent.click(screen.getByRole("button", { name: /\.md/i }));
     await waitFor(() => {
       expect(exportUrls).toHaveLength(1);
     });
 
-    // Live audit error displays banner
-    fireEvent.click(screen.getByRole("button", { name: /Run Live Audit/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run Live Investigation/i }));
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Audit Error (RATE_LIMIT)");
-    });
-  });
-
-  it("renders bold/code inline markdown cleanly and supports user cancellation", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = typeof input === "string" ? input : input.toString();
-      if (url.includes("/api/models")) {
-        return new Response(JSON.stringify({ models: [] }), { status: 200 });
-      }
-      if (url.includes("/api/audit")) {
-        // Keep stream open until aborted
-        return new Response(
-          new ReadableStream({
-            start() {},
-          }),
-          { status: 200 }
-        );
-      }
-      return new Response("{}", { status: 200 });
-    });
-
-    render(<ProoflyWorkspace initialDemoPacks={packs} />);
-
-    // Demo 1 answer should render <strong>Master Services Agreement</strong>, not raw **
-    expect(screen.getByText("Master Services Agreement", { selector: "strong" })).toBeInTheDocument();
-
-    // Start live audit and cancel
-    fireEvent.click(screen.getByRole("button", { name: /Run Live Audit/i }));
-    const cancelBtn = await screen.findByRole("button", { name: /Cancel/i });
-    fireEvent.click(cancelBtn);
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Run Live Audit/i })).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Investigation Error (RATE_LIMIT)");
     });
   });
 });

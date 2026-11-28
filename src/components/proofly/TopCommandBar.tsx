@@ -45,8 +45,8 @@ export function TopCommandBar({
                 <span className="text-sm font-semibold tracking-wider text-slate-100">
                   PROOFLY
                 </span>
-                <span className="hidden text-xs text-slate-500 sm:inline">
-                  Don&apos;t just trust AI. See why it deserves your trust.
+                <span className="hidden text-xs text-slate-400 xl:inline">
+                  Don&apos;t just get an answer. Investigate why it deserves to be trusted.
                 </span>
               </div>
             </div>

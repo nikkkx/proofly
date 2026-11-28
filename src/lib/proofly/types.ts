@@ -84,6 +84,12 @@ export interface RejectedQuote {
   quote_verified: false;
 }
 
+export interface ModelContributions {
+  stage1_proposal: string;
+  stage2_challenge: string;
+  deterministic_status: string;
+}
+
 export interface VerifiedClaim {
   claim_id: string;
   text: string;
@@ -93,8 +99,12 @@ export interface VerifiedClaim {
   downgrade_reason: string | null;
   rationale: string;
   missing_evidence_note: string | null;
+  what_would_change_conclusion: string | null;
+  supporting_evidence: ValidatedEvidence[];
+  counter_evidence: ValidatedEvidence[];
   evidence: ValidatedEvidence[];
   rejected_quotes: RejectedQuote[];
+  model_contributions?: ModelContributions;
 }
 
 export interface ContradictionSide {
@@ -115,14 +125,25 @@ export interface VerifiedContradiction {
   explanation: string;
 }
 
+export interface ResolvedPrecedence {
+  precedence_id: string;
+  topic: string;
+  controlling_doc_title: string;
+  explanation: string;
+  evidence: ValidatedEvidence[];
+}
+
 export interface AuditResult {
   audit_id: string;
   question: string;
   run_mode: "LIVE" | "MOCKED" | "SNAPSHOT";
   verification_status: "COMPLETE" | "DEGRADED";
+  executive_finding: string;
   answer_markdown: string;
   claims: VerifiedClaim[];
   contradictions: VerifiedContradiction[];
+  resolved_precedences?: ResolvedPrecedence[];
+  unresolved_questions: string[];
   retrieval_limitations: string[];
   telemetry: {
     generator: {

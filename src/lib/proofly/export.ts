@@ -7,7 +7,7 @@ export function formatAuditAsMarkdown(audit: AuditResult): string {
       : audit.run_mode;
 
   const lines: string[] = [
-    `# PROOFLY Audit Report`,
+    `# PROOFLY Evidence Investigation Report`,
     ``,
     `- **Audit ID:** \`${audit.audit_id}\``,
     `- **Run Mode:** ${modeLabel}`,
@@ -21,7 +21,10 @@ export function formatAuditAsMarkdown(audit: AuditResult): string {
     `## Question`,
     audit.question,
     ``,
-    `## Synthesized Answer`,
+    `## Executive Finding`,
+    audit.executive_finding,
+    ``,
+    `## Synthesized Summary`,
     audit.answer_markdown,
     ``,
     `## Claim Verification Ledger (${audit.claims.length})`,
@@ -36,12 +39,31 @@ export function formatAuditAsMarkdown(audit: AuditResult): string {
       );
     }
     lines.push(`- **Rationale:** ${claim.rationale}`);
+    if (claim.model_contributions) {
+      lines.push(`- **Stage 1 Proposal:** ${claim.model_contributions.stage1_proposal}`);
+      lines.push(`- **Stage 2 Challenge:** ${claim.model_contributions.stage2_challenge}`);
+      lines.push(`- **Stage 3 Deterministic Check:** ${claim.model_contributions.deterministic_status}`);
+    }
     if (claim.missing_evidence_note) {
       lines.push(`- **Missing Evidence:** ${claim.missing_evidence_note}`);
     }
-    if (claim.evidence.length > 0) {
-      lines.push(`- **Verified Quotes:**`);
-      for (const ev of claim.evidence) {
+    if (claim.what_would_change_conclusion) {
+      lines.push(
+        `- **What Would Change This Conclusion:** ${claim.what_would_change_conclusion}`
+      );
+    }
+    if (claim.supporting_evidence.length > 0) {
+      lines.push(`- **Supporting Evidence:**`);
+      for (const ev of claim.supporting_evidence) {
+        const pageInfo = ev.page_number !== null ? `, p.${ev.page_number}` : "";
+        lines.push(
+          `  - \`${ev.doc_title}\` (\`${ev.doc_id}\` chars ${ev.start_char}..${ev.end_char}${pageInfo}, ${ev.match_type}): "${ev.quote_text}"`
+        );
+      }
+    }
+    if (claim.counter_evidence.length > 0) {
+      lines.push(`- **Counter-Evidence / Challenging Passages:**`);
+      for (const ev of claim.counter_evidence) {
         const pageInfo = ev.page_number !== null ? `, p.${ev.page_number}` : "";
         lines.push(
           `  - \`${ev.doc_title}\` (\`${ev.doc_id}\` chars ${ev.start_char}..${ev.end_char}${pageInfo}, ${ev.match_type}): "${ev.quote_text}"`
@@ -57,9 +79,9 @@ export function formatAuditAsMarkdown(audit: AuditResult): string {
   }
 
   lines.push(``);
-  lines.push(`## Contradictions Detected (${audit.contradictions.length})`);
+  lines.push(`## Unresolved Contradictions (${audit.contradictions.length})`);
   if (audit.contradictions.length === 0) {
-    lines.push(`No deterministically verified cross-source contradictions detected.`);
+    lines.push(`No deterministically verified unresolved cross-source contradictions detected.`);
   } else {
     for (const con of audit.contradictions) {
       lines.push(``);
@@ -71,6 +93,22 @@ export function formatAuditAsMarkdown(audit: AuditResult): string {
       lines.push(
         `- **Side B (\`${con.side_b.doc_title}\`, chars ${con.side_b.start_char}..${con.side_b.end_char}):** "${con.side_b.quote_text}" — *${con.side_b.summary}*`
       );
+    }
+  }
+
+  if (audit.resolved_precedences && audit.resolved_precedences.length > 0) {
+    lines.push(``);
+    lines.push(`## Resolved Precedences (${audit.resolved_precedences.length})`);
+    for (const prec of audit.resolved_precedences) {
+      lines.push(`- **${prec.topic}** (Controlled by \`${prec.controlling_doc_title}\`): ${prec.explanation}`);
+    }
+  }
+
+  if (audit.unresolved_questions.length > 0) {
+    lines.push(``);
+    lines.push(`## Unresolved Questions`);
+    for (const q of audit.unresolved_questions) {
+      lines.push(`- ${q}`);
     }
   }
 
